@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SE Tucson / Houghton Corridor — Residential Growth Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#1a1a2e;color:#f0f0f0;font-size:13px;height:100vh;overflow:hidden}
+  #app{display:flex;flex-direction:column;height:100vh}
+  .topbar{background:#1E3A5F;padding:10px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;flex-shrink:0;border-bottom:2px solid #0D7377}
+  .topbar h1{font-size:14px;font-weight:700;color:#fff;white-space:nowrap}
+  .topbar p{font-size:10px;color:rgba(255,255,255,.6);white-space:nowrap}
+  .stats{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
+  .stat{background:rgba(255,255,255,.1);border-radius:6px;padding:5px 10px;text-align:center;min-width:80px}
+  .stat .n{font-size:15px;font-weight:700;color:#fff;line-height:1}
+  .stat .l{font-size:9px;color:rgba(255,255,255,.55);text-transform:uppercase;letter-spacing:.3px;margin-top:2px}
+  .main{display:flex;flex:1;overflow:hidden}
+  #map{flex:1;z-index:1}
+  .sidebar{width:320px;background:#111827;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;border-left:1px solid #374151}
+  .controls{padding:10px 12px;background:#1E3A5F;border-bottom:1px solid #374151;display:flex;gap:5px;flex-wrap:wrap}
+  .controls span{font-size:10px;font-weight:600;color:rgba(255,255,255,.6);align-self:center;margin-right:2px}
+  .pill{font-size:10px;padding:4px 9px;border-radius:14px;border:1px solid rgba(255,255,255,.25);cursor:pointer;color:rgba(255,255,255,.7);background:transparent;transition:all .15s;white-space:nowrap}
+  .pill:hover{border-color:#0D7377;color:#fff}
+  .pill.active{background:#0D7377;color:#fff;border-color:#0D7377}
+  .sidebar-body{flex:1;overflow-y:auto;padding:12px}
+  .panel{background:#1f2937;border-radius:8px;border:1px solid #374151;padding:12px;margin-bottom:10px}
+  .panel-title{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#6b7280;margin-bottom:8px}
+  .info-name{font-size:13px;font-weight:700;color:#f9fafb;margin-bottom:4px}
+  .info-badge{display:inline-block;font-size:9px;padding:2px 7px;border-radius:10px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;margin-bottom:8px}
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+  .info-cell .lbl{font-size:9px;color:#6b7280;text-transform:uppercase;letter-spacing:.3px}
+  .info-cell .val{font-size:12px;font-weight:600;color:#f3f4f6}
+  .info-notes{font-size:10px;color:#9ca3af;line-height:1.5;border-top:1px solid #374151;padding-top:8px;margin-top:4px}
+  .bar-row{display:flex;align-items:center;gap:5px;margin-bottom:5px;cursor:pointer}
+  .bar-row:hover .bar-label{color:#fff}
+  .bar-label{width:120px;flex-shrink:0;color:#9ca3af;font-size:9px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .15s}
+  .bar-track{flex:1;height:10px;background:#374151;border-radius:2px;overflow:hidden}
+  .bar-fill{height:100%;border-radius:2px;transition:width .4s}
+  .bar-val{width:30px;color:#d1d5db;font-weight:600;font-size:9px}
+  .emp-row{display:flex;align-items:flex-start;gap:7px;padding:5px 0;border-bottom:1px solid #1f2937}
+  .emp-row:last-child{border:none}
+  .emp-dot{width:7px;height:7px;border-radius:2px;flex-shrink:0;margin-top:2px}
+  .emp-name{font-size:10px;font-weight:600;color:#e5e7eb}
+  .emp-detail{font-size:9px;color:#6b7280}
+  .legend-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:10px;color:#9ca3af}
+  .lswatch{width:14px;height:10px;border-radius:2px;flex-shrink:0;opacity:.7}
+  ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#374151;border-radius:2px}
+  .leaflet-container{background:#1a1a2e}
+  .custom-marker-label{background:rgba(30,58,95,.92);color:#fff;border:none;border-radius:4px;padding:3px 8px;font-size:10px;font-weight:600;font-family:-apple-system,Arial,sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.5);line-height:1.4}
+  .custom-marker-label b{font-weight:700}
+  .timeline-tag{display:inline-block;font-size:8px;padding:1px 5px;border-radius:3px;font-weight:700;margin-left:4px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="topbar">
+    <div>
+      <h1>SE Tucson / Houghton Corridor — Residential Growth Map</h1>
+      <p>4110 S. Houghton Rd (Former MacGraws Cantina) &middot; PICOR Commercial Real Estate Services / Cushman &amp; Wakefield</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="n" id="s-units">—</div><div class="l">Planned rooftops</div></div>
+      <div class="stat"><div class="n">90,559</div><div class="l">Trade area pop.</div></div>
+      <div class="stat"><div class="n">$123K</div><div class="l">Avg HHI</div></div>
+      <div class="stat"><div class="n">27,647</div><div class="l">Daytime workers</div></div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div id="map"></div>
+
+    <div class="sidebar">
+      <div class="controls">
+        <span>Filter:</span>
+        <button class="pill active" onclick="setFilter('all',this)">All</button>
+        <button class="pill" onclick="setFilter('active',this)">Active</button>
+        <button class="pill" onclick="setFilter('future',this)">Pipeline</button>
+        <button class="pill" onclick="setFilter('established',this)">Established</button>
+      </div>
+
+      <div class="sidebar-body">
+
+        <div class="panel" id="info-panel">
+          <div class="panel-title">Community detail</div>
+          <div style="font-size:10px;color:#6b7280">Click any community on the map to explore</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Planned units by community</div>
+          <div id="bars"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Legend</div>
+          <div class="legend-row"><span class="lswatch" style="background:#1D9E75"></span> Active / selling now</div>
+          <div class="legend-row"><span class="lswatch" style="background:#F59E0B"></span> Pipeline / pre-development</div>
+          <div class="legend-row"><span class="lswatch" style="background:#3B82F6"></span> Established MPC</div>
+          <div class="legend-row"><span class="lswatch" style="background:#EF4444;border-radius:2px"></span> Subject property (4110 S. Houghton)</div>
+          <div class="legend-row"><span class="lswatch" style="background:#A855F7;border-radius:2px"></span> Major employer</div>
+          <div style="font-size:9px;color:#6b7280;margin-top:4px">Overlay size reflects approximate development footprint</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Major employers within 5 mi</div>
+          <div id="employers"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── ORGANIC POLYGON GENERATOR ──────────────────────────────────────────────
+// Creates an irregular polygon from center, acreage, and a seed for shape variation
+function generatePolygon(centerLat, centerLng, acres, seed, elongation) {
+  // Convert acres to approximate radius in degrees
+  // 1 acre = 4,047 m2; radius of equivalent circle = sqrt(area/pi)
+  const areaM2 = acres * 4047;
+  const radiusM = Math.sqrt(areaM2 / Math.PI);
+  // Convert meters to degrees (approximate at this latitude)
+  const latDeg = radiusM / 111000;
+  const lngDeg = radiusM / (111000 * Math.cos(centerLat * Math.PI / 180));
+
+  const elong = elongation || 1.0;
+  const points = 12 + Math.floor(seed % 5); // 12-16 vertices
+  const coords = [];
+
+  // Seeded pseudo-random
+  function seededRandom(i) {
+    const x = Math.sin(seed * 9301 + i * 49297 + 233280) * 49297;
+    return x - Math.floor(x);
+  }
+
+  const rotation = seededRandom(99) * Math.PI * 2; // random rotation
+
+  for (let i = 0; i < points; i++) {
+    const angle = (i / points) * Math.PI * 2 + rotation;
+    // Vary radius 0.7-1.15 for organic shape
+    const variation = 0.75 + seededRandom(i) * 0.4;
+    // Apply elongation along one axis
+    const latR = latDeg * variation * (Math.abs(Math.cos(angle)) > 0.5 ? elong : 1);
+    const lngR = lngDeg * variation * (Math.abs(Math.sin(angle)) > 0.5 ? elong : 1);
+
+    coords.push([
+      centerLat + latR * Math.sin(angle),
+      centerLng + lngR * Math.cos(angle)
+    ]);
+  }
+  coords.push(coords[0]); // close polygon
+  return coords;
+}
+
+// ── DATA ────────────────────────────────────────────────────────────────────
+const communities = [
+  {id:1, name:"Rita Ranch", type:"established", units:7500, active:7200, acres:2200,
+   price:385000, dist:"~2 mi S", timeline:"Est. 1986 — built out",
+   notes:"~27,000 residents; Vail USD; 36-acre Purple Heart Park; infill lots still active. Tucson's largest SE community.",
+   lat:32.0830, lng:-110.7700, seed:17, elongation:1.2},
+
+  {id:2, name:"Civano", type:"established", units:2300, active:2300, acres:270,
+   price:395000, dist:"~1.5 mi NE", timeline:"Est. 1998 — built out",
+   notes:"Sustainable MPC; locally-owned shops; walkable design; solar-oriented homes. Model green community.",
+   lat:32.1470, lng:-110.7680, seed:23, elongation:1.1},
+
+  {id:16, name:"Camino Verano", type:"future", units:2000, active:0, acres:710,
+   price:400000, dist:"~2 mi S", timeline:"Phase 1 Q2 2026 — Models early 2027",
+   notes:"NEW — Tucson's largest MPC launch in years. Sunbelt Holdings developer; Ashton Woods / Starlight Homes (Phase 1: 480 lots, $49.3M). 5 phases total. 40,000 jobs within 10 min. 40'/45'/50' lot widths.",
+   lat:32.0850, lng:-110.7850, seed:42, elongation:1.2},
+
+  {id:3, name:"Sierra Morado / Saguaro Trails", type:"active", units:600, active:450, acres:180,
+   price:360000, dist:"~1 mi E", timeline:"Selling now",
+   notes:"Community parks; active feeder neighborhoods to Houghton retail corridor. Multiple builders active.",
+   lat:32.1260, lng:-110.7820, seed:31, elongation:1.0},
+
+  {id:4, name:"Houghton Town Center", type:"active", units:500, active:200, acres:60,
+   price:350000, dist:"~2 mi S", timeline:"Expanding — 56K SF new retail",
+   notes:"90,559 trade area pop; $123K avg HHI; 4.5M+ annual visits; 94th percentile nationally (Placer.ai). Walmart, Home Depot, TJ Maxx, Ross. Costco 158K SF coming 2027.",
+   lat:32.0940, lng:-110.7980, seed:8, elongation:0.9},
+
+  {id:5, name:"Rocking K Ph. 1", type:"active", units:1200, active:950, acres:800,
+   price:450000, dist:"~4 mi E", timeline:"Selling now — 950 occupied",
+   notes:"Pulte, Lennar, KB Home, Richmond American; 35 floor plans 1,400-3,800 SF; 12-acre Diamond Community Park. Premium community at Rincon Mountain base.",
+   lat:32.1080, lng:-110.7200, seed:12, elongation:1.15},
+
+  {id:6, name:"Rocking K Ph. 2+", type:"future", units:2800, active:0, acres:2200,
+   price:475000, dist:"~5 mi E", timeline:"Future phases — 4,000+ total",
+   notes:"5,600-acre total site at Rincon Mountain base; commercial component planned; additional builders to come. Largest single-site entitlement in SE Tucson.",
+   lat:32.0950, lng:-110.7000, seed:55, elongation:1.3},
+
+  {id:7, name:"Mirador Point Ph. 1", type:"active", units:102, active:10, acres:35,
+   price:390000, dist:"~2 mi S", timeline:"Models Jan 2025 — Sales Spring 2025",
+   notes:"KB Home closed 102 lots Dec 2024 ($12.3M / $120K per lot); 35' & 45' wide lots. Near Houghton Town Center.",
+   lat:32.0980, lng:-110.7960, seed:67, elongation:0.95},
+
+  {id:8, name:"Mirador Point Ph. 2", type:"future", units:215, active:0, acres:55,
+   price:410000, dist:"~2 mi S", timeline:"Expected 2026 delivery",
+   notes:"KB Home in escrow; 116 lots (50'x110') + 99 lots (40'x100'). Feasibility waived Dec 2024.",
+   lat:32.0960, lng:-110.7930, seed:71, elongation:1.05},
+
+  {id:9, name:"Atterbury Trails PCD", type:"future", units:8000, active:0, acres:2590,
+   price:420000, dist:"~1.5 mi W", timeline:"IGA infrastructure pending",
+   notes:"2,590-acre Planned Community Dev. Harrison/Houghton to Irvington/Valencia; City rezoned 2022. Single biggest future growth catalyst for subject property. Mixed-use with commercial.",
+   lat:32.1050, lng:-110.8320, seed:33, elongation:1.2},
+
+  {id:10, name:"Escalera PAD", type:"future", units:900, active:0, acres:344,
+   price:400000, dist:"~2.5 mi S", timeline:"Pulte lead — entitlements in progress",
+   notes:"344-acre PAD; medium-low density west of Atterbury Wash (197 ac) + medium-high east (125 ac); 20.9 ac open space/trails.",
+   lat:32.0850, lng:-110.8250, seed:44, elongation:1.1},
+
+  {id:11, name:"Rancho del Lago / Del Webb 55+", type:"established", units:3500, active:3500, acres:650,
+   price:375000, dist:"~3 mi S", timeline:"Built out — limited infill",
+   notes:"14 subdivisions incl. Del Webb 55+ community; Del Lago Golf Club; well-established retirement/active adult destination.",
+   lat:32.0720, lng:-110.7700, seed:19, elongation:1.2},
+
+  {id:12, name:"La Estancia", type:"active", units:2500, active:1200, acres:565,
+   price:365000, dist:"~4 mi W", timeline:"Selling now — Meritage active",
+   notes:"Sunbelt Holdings developer; Meritage Homes active builder; 2,500 total lots at I-10 between Kolb & Wilmot. Strong feeder to Houghton corridor retail.",
+   lat:32.1550, lng:-110.8700, seed:28, elongation:1.3},
+
+  {id:13, name:"Sycamore Canyon / Vista", type:"active", units:800, active:600, acres:400,
+   price:370000, dist:"~4 mi S", timeline:"Selling now — strong absorption",
+   notes:"Corona de Tucson submarket; Santa Rita Foothills; multiple active production builders.",
+   lat:32.0580, lng:-110.7600, seed:37, elongation:1.05},
+
+  {id:14, name:"Ocotillo Ridge", type:"active", units:600, active:200, acres:217,
+   price:360000, dist:"~5 mi S", timeline:"Selling now",
+   notes:"600+ lots; Santa Rita Foothills; traditional production widths/depths. Growing fast.",
+   lat:32.0430, lng:-110.7500, seed:51, elongation:1.0},
+
+  {id:15, name:"Santa Rita Ranch", type:"established", units:500, active:400, acres:300,
+   price:340000, dist:"~6 mi SE", timeline:"Active — Lennar building",
+   notes:"Town of Vail; Vail USD; horse properties & casitas available. Lennar active builder.",
+   lat:32.0350, lng:-110.7200, seed:61, elongation:1.1},
+
+  {id:17, name:"Encantada at Rita Ranch", type:"active", units:312, active:0, acres:17,
+   price:1800, dist:"~2 mi S", timeline:"Under construction — 2026",
+   notes:"312-unit luxury apartments by HSL Construction. 117 studios, 117 two-bed, 78 three-bed. Resort pool, fitness center. Targeting military families from DM AFB.",
+   lat:32.0870, lng:-110.7720, seed:77, elongation:0.85},
+];
+
+const employers = [
+  {name:"Raytheon Missiles & Defense", detail:"13,000+ employees · UA Tech Park · Tucson's largest private employer", color:"#A855F7", lat:32.1088, lng:-110.8422},
+  {name:"UA Tech Park at Rita Rd", detail:"6,000+ professionals · 85+ companies · 1,200-acre campus", color:"#A855F7", lat:32.1060, lng:-110.8380},
+  {name:"Davis-Monthan AFB", detail:"~46,000 mil+civ personnel · $2.6B annual impact", color:"#A855F7", lat:32.1650, lng:-110.8490},
+  {name:"Amazon Fulfillment (TUS1)", detail:"1,500-1,900 employees · 855K SF", color:"#A855F7", lat:32.0880, lng:-110.8560},
+  {name:"Target Fulfillment Center", detail:"500-800 est. · 975K SF · Rita Tech Park", color:"#A855F7", lat:32.1085, lng:-110.8400},
+  {name:"TMC Rincon Health Campus", detail:"400-600 est. · 60-bed hospital · 5755 S. Houghton", color:"#A855F7", lat:32.1068, lng:-110.8058},
+];
+
+const subject = {lat:32.1731, lng:-110.7733, name:"4110 S. Houghton Rd"};
+
+// ── MAP INIT ─────────────────────────────────────────────────────────────────
+const map = L.map('map', { center: [32.120, -110.775], zoom: 12, zoomControl: true });
+
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics', maxZoom: 19,
+}).addTo(map);
+
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+  attribution: '', maxZoom: 19, opacity: 0.85,
+}).addTo(map);
+
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+  attribution: '', maxZoom: 19, opacity: 0.7,
+}).addTo(map);
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let currentFilter = 'all';
+let polyLayers = [];
+let employerMarkers = [];
+const colors = {active:'#1D9E75', future:'#F59E0B', established:'#3B82F6'};
+const statusLabels = {active:'Active — selling now', future:'Pipeline / pre-development', established:'Established'};
+const statusBgs = {active:'rgba(29,158,117,.25)', future:'rgba(245,158,11,.25)', established:'rgba(59,130,246,.25)'};
+
+// ── DRAW COMMUNITIES AS POLYGONS ──────────────────────────────────────────
+function drawCommunities() {
+  polyLayers.forEach(m => map.removeLayer(m));
+  polyLayers = [];
+
+  communities.filter(visible).forEach(c => {
+    const col = colors[c.type];
+    const coords = generatePolygon(c.lat, c.lng, c.acres, c.seed, c.elongation);
+
+    const poly = L.polygon(coords, {
+      color: col, weight: 2, fillColor: col, fillOpacity: 0.22,
+      smoothFactor: 1.5,
+    }).addTo(map);
+
+    // Tooltip with key info
+    const timelineColor = c.type === 'active' ? '#1D9E75' : c.type === 'future' ? '#F59E0B' : '#3B82F6';
+    poly.bindTooltip(
+      `<b>${c.name}</b><br>` +
+      `${c.units.toLocaleString()} homes &middot; ${c.acres.toLocaleString()} acres<br>` +
+      `<span style="color:${timelineColor};font-weight:700">${c.timeline}</span>`,
+      { sticky: true, className: 'custom-marker-label', direction: 'top' }
+    );
+
+    poly.on('click', () => showPanel(c));
+    polyLayers.push(poly);
+
+    // Center label with unit count
+    const label = L.marker([c.lat, c.lng], {
+      icon: L.divIcon({
+        className: '',
+        html: `<div style="background:${col};color:#fff;font-size:9px;font-weight:700;font-family:-apple-system,Arial,sans-serif;padding:2px 7px;border-radius:3px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.5);text-align:center;line-height:1.3">${fmtNum(c.units)}<br><span style="font-size:7px;opacity:.8">${c.acres.toLocaleString()} ac</span></div>`,
+        iconAnchor: [18, 10],
+      }),
+      interactive: false,
+    }).addTo(map);
+    polyLayers.push(label);
+  });
+}
+
+// ── DRAW EMPLOYERS ───────────────────────────────────────────────────────
+function drawEmployers() {
+  employerMarkers.forEach(m => map.removeLayer(m));
+  employerMarkers = [];
+
+  employers.forEach(emp => {
+    const m = L.marker([emp.lat, emp.lng], {
+      icon: L.divIcon({
+        className: '',
+        html: `<div style="width:12px;height:12px;background:#A855F7;border-radius:2px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6)"></div>`,
+        iconSize:[12,12], iconAnchor:[6,6],
+      }),
+    }).addTo(map);
+    m.bindTooltip(`<b>${emp.name}</b><br>${emp.detail}`, { className: 'custom-marker-label', direction: 'top' });
+    employerMarkers.push(m);
+  });
+
+  document.getElementById('employers').innerHTML = employers.map(e => `
+    <div class="emp-row">
+      <div class="emp-dot" style="background:${e.color}"></div>
+      <div><div class="emp-name">${e.name}</div><div class="emp-detail">${e.detail}</div></div>
+    </div>
+  `).join('');
+}
+
+// ── DRAW SUBJECT ─────────────────────────────────────────────────────────
+function drawSubject() {
+  const starIcon = L.divIcon({
+    className: '',
+    html: `<div style="background:#EF4444;border:2px solid #fff;border-radius:4px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(239,68,68,.6);font-size:12px;color:#fff;animation:pulse 2s infinite">&#9733;</div>`,
+    iconSize:[20,20], iconAnchor:[10,10],
+  });
+  const marker = L.marker([subject.lat, subject.lng], {icon: starIcon, zIndexOffset: 1000}).addTo(map);
+  marker.bindTooltip(`<b>&#9733; 4110 S. Houghton Rd</b><br>Former MacGraws Cantina &middot; Subject Property`, {
+    permanent: false, className: 'custom-marker-label', direction: 'top',
+  });
+  marker.on('click', showSubjectPanel);
+
+  // Pulsing ring
+  const style = document.createElement('style');
+  style.textContent = `@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.5)}50%{box-shadow:0 0 0 10px rgba(239,68,68,0)}}`;
+  document.head.appendChild(style);
+}
+
+// ── 3-MILE TRADE AREA RING ──────────────────────────────────────────────
+L.circle([subject.lat, subject.lng], {
+  radius: 4828, color:'rgba(239,68,68,.5)', weight:1.5, fillOpacity:0.03, fillColor:'#EF4444', dashArray:'8,6',
+}).addTo(map);
+L.marker([subject.lat + 0.0435, subject.lng], {
+  icon: L.divIcon({
+    className: '',
+    html: '<div style="color:rgba(239,68,68,.7);font-size:9px;font-weight:600;font-family:-apple-system,Arial,sans-serif;white-space:nowrap">3-mile trade area</div>',
+    iconAnchor: [40, 12],
+  }), interactive: false,
+}).addTo(map);
+
+// ── PANEL FUNCTIONS ──────────────────────────────────────────────────────
+function showPanel(c) {
+  const col = colors[c.type];
+  const isRental = c.price < 5000;
+  const priceLabel = isRental ? 'Avg rent/mo' : 'Avg home price';
+  const priceVal = isRental ? `$${c.price.toLocaleString()}` : `$${Math.round(c.price/1000)}K`;
+
+  document.getElementById('info-panel').innerHTML = `
+    <div class="panel-title">Community detail</div>
+    <div class="info-name">${c.name}</div>
+    <span class="info-badge" style="background:${statusBgs[c.type]};color:${col}">${statusLabels[c.type]}</span>
+    <div class="info-grid">
+      <div class="info-cell"><div class="lbl">Planned units</div><div class="val">${c.units.toLocaleString()}</div></div>
+      <div class="info-cell"><div class="lbl">Acreage</div><div class="val">${c.acres.toLocaleString()} ac</div></div>
+      <div class="info-cell"><div class="lbl">${priceLabel}</div><div class="val">${priceVal}</div></div>
+      <div class="info-cell"><div class="lbl">Distance</div><div class="val">${c.dist}</div></div>
+    </div>
+    <div style="font-size:10px;font-weight:700;color:${col};margin-bottom:6px">${c.timeline}</div>
+    <div class="info-notes">${c.notes}</div>
+  `;
+  map.flyTo([c.lat, c.lng], 14, {animate:true, duration:0.8});
+}
+
+function showSubjectPanel() {
+  document.getElementById('info-panel').innerHTML = `
+    <div class="panel-title">Subject property</div>
+    <div class="info-name" style="color:#EF4444">&#9733; 4110 S. Houghton Rd</div>
+    <span class="info-badge" style="background:rgba(239,68,68,.2);color:#EF4444">Opportunity Site</span>
+    <div class="info-grid">
+      <div class="info-cell"><div class="lbl">Restaurant</div><div class="val">2,060 SF + 2,600 SF patio</div></div>
+      <div class="info-cell"><div class="lbl">Vacant land</div><div class="val">14.34 acres</div></div>
+      <div class="info-cell"><div class="lbl">Avg HHI</div><div class="val">$123,006</div></div>
+      <div class="info-cell"><div class="lbl">Trade area pop.</div><div class="val">90,559</div></div>
+    </div>
+    <div class="info-notes">Mid-corridor gap between Rita Ranch (N) and Houghton Town Center (S). 37,000+ planned rooftops within 5 miles including Camino Verano (2,000 homes) and Atterbury Trails (8,000 homes). Full renovation 2022-2026: new roof, plumbing, electrical, sprinklers, commercial kitchen, 53-space parking lot.</div>
+  `;
+  map.flyTo([subject.lat, subject.lng], 14, {animate:true, duration:0.8});
+}
+
+// ── BARS ──────────────────────────────────────────────────────────────────
+function drawBars() {
+  const vis = communities.filter(visible).sort((a,b) => b.units - a.units);
+  const max = vis[0]?.units || 1;
+  const total = vis.reduce((s,c) => s + c.units, 0);
+  document.getElementById('s-units').textContent = total.toLocaleString() + '+';
+
+  document.getElementById('bars').innerHTML = vis.map(c => `
+    <div class="bar-row" onclick='showPanel(communities.find(x=>x.id===${c.id}))'>
+      <div class="bar-label" title="${c.name}">${c.name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(c.units/max*100)}%;background:${colors[c.type]}"></div></div>
+      <div class="bar-val">${fmtNum(c.units)}</div>
+    </div>
+  `).join('');
+}
+
+// ── FILTER ────────────────────────────────────────────────────────────────
+function visible(c) { return currentFilter === 'all' || c.type === currentFilter; }
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  drawCommunities();
+  drawBars();
+}
+
+function fmtNum(n) { return n >= 1000 ? (n/1000).toFixed(1).replace(/\.0$/,'') + 'K' : n.toString(); }
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+drawSubject();
+drawCommunities();
+drawEmployers();
+drawBars();
+</script>
+</body>
+</html>
